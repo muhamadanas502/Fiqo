@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243b"><title>QR Market - سکانی کاڵا</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172334;font-family:Tahoma,Arial,sans-serif;line-height:1.65}
+header{background:#14243b;color:#fff;padding:18px;text-align:center}header h1{margin:0;font-size:25px}header p{margin:3px 0;color:#dbeafe}
+main{max-width:760px;margin:18px auto;padding:0 12px 40px}.card{background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 5px 18px #20334d0b}
+h2{font-size:19px;margin:0 0 10px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+button{border:0;border-radius:10px;padding:11px 15px;background:#1769e0;color:#fff;font:inherit;font-weight:bold;cursor:pointer}
+.tab{background:#dce7f5;color:#17416e}.tab.active{background:#1769e0;color:#fff}.secondary{background:#e2e8f0;color:#1e293b}.danger{background:#b91c1c}.green{background:#0f8b58}
+label{display:block;font-weight:bold;margin:10px 0 5px}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.small{font-size:13px;color:#64748b}.hidden{display:none!important}
+#reader{max-width:480px;width:100%;margin:12px auto}.notice{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;padding:11px;border-radius:11px;font-size:13px}
+.item{display:flex;gap:10px;align-items:center;border:1px solid #e2e8f0;padding:11px;border-radius:12px;margin-top:9px}.item .info{flex:1}.price{font-weight:bold;color:#b4232e}.total{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:13px;padding:15px;font-size:19px;font-weight:bold;margin-top:13px}
+.status{padding:12px;border-radius:11px;background:#eff6ff;border:1px solid #bfdbfe;margin-top:10px}
+@media(max-width:520px){.item{align-items:flex-start}}
+</style></head>
+<body>
+<header><h1>🛒 QR Market</h1><p>سکانی بارکۆد و QR ـی کاڵاکان و لیستی کڕین</p></header>
+<main>
+<div class="tabs">
+<button class="tab active" data-tab="scan">📷 سکانی کاڵا</button>
+<button class="tab" data-tab="basket">🧺 لیستی کڕین</button>
+<button class="tab" data-tab="saved">📚 کاڵا ناسراوەکان</button>
+</div>
+
+<section id="scan" class="card">
+<h2>سکانی QR یان بارکۆدی سەر کاڵا</h2>
+<p class="small">کۆدەکە لە کامێرای پشتەوە نیشان بدە. ئەگەر یەکەم جار بێت، ناو و نرخەکە تۆمار بکە؛ جارانی داهاتوو خۆکارانە دەیناسێتەوە.</p>
+<div class="actions"><button id="start">▶ دەستپێکردنی کامێرا</button><button id="stop" class="secondary">■ وەستاندن</button></div>
+<div id="reader"></div>
+<div id="status" class="status">ئامادەی سکاندنە.</div>
+
+<div id="unknown" class="card hidden" style="margin-top:14px;background:#f8fbff">
+<h2>ئەم کاڵایە نوێیە — زانیارییەکانی تۆمار بکە</h2>
+<p class="small">کۆدی خوێندراوە: <b id="codeText"></b></p>
+<label for="pname">ناوی کاڵا</label><input id="pname" placeholder="نموونە: شیر">
+<label for="pprice">نرخ بە دیناری عێراقی</label><input id="pprice" type="number" min="0" step="1" placeholder="١٥٠٠">
+<label for="punit">یەکە (ئارەزوومەندانە)</label><input id="punit" value="دانە" placeholder="دانە / کیلۆ / پاکەت">
+<div class="actions"><button id="saveProduct">پاشەکەوتکردن و زیادکردن بۆ لیست</button><button id="cancelNew" class="secondary">هەڵوەشاندنەوە</button></div>
+</div>
+<div id="recognized" class="status hidden"></div>
+<div class="notice">تێبینی: زانیاری کاڵاکان لەسەر ئەم ئامێرە پاشەکەوت دەبن. کامێرا پێویستی بە مۆڵەت و پەڕەی HTTPS یان localhost هەیە.</div>
+</section>
+
+<section id="basket" class="card hidden">
+<h2>لیستی کاڵاکانی کڕین</h2><div id="basketList"></div>
+<div id="grandTotal" class="total">کۆی گشتی: ٠ دینار</div>
+<div class="actions"><button id="clearBasket" class="danger">پاککردنەوەی لیست</button><button id="receipt" class="secondary">چاپکردنی لیست</button></div>
+</section>
+
+<section id="saved" class="card hidden">
+<h2>کاڵا پاشەکەوتکراوەکان</h2><p class="small">ئەم کاڵایانە جارێک ناسێنراون. لە سکانی داهاتوودا نرخ و ناویان خۆکارانە دەردەکەوێت.</p>
+<div id="savedList"></div>
+</section>
+</main>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), DB="qr_market_code_products_v1", CART="qr_market_cart_v1";
+let catalog={},basket=[],scanner=null,running=false,pendingCode="",lastCode="",lastAt=0;
+try{catalog=JSON.parse(localStorage.getItem(DB)||"{}")}catch(e){catalog={}}
+try{basket=JSON.parse(localStorage.getItem(CART)||"[]")}catch(e){basket=[]}
+function save(){try{localStorage.setItem(DB,JSON.stringify(catalog));localStorage.setItem(CART,JSON.stringify(basket))}catch(e){alert("بیرگەی ئامێر پڕە.")}}
+function money(n){return Number(n).toLocaleString("en-US")+" دینار"}
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function tab(id){document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));if(id==="basket")renderBasket();if(id==="saved")renderSaved()}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function say(s){$("status").textContent=s}
+function addToBasket(code,p){let row=basket.find(x=>x.code===code);if(row)row.qty++;else basket.push({code,name:p.name,price:Number(p.price),unit:p.unit||"دانە",qty:1});save();renderBasket();$("recognized").classList.remove("hidden");$("recognized").innerHTML=`<b>✓ کاڵاکە ناسرایەوە و زیادکرا بۆ لیست</b><br>ناو: ${safe(p.name)}<br>نرخ: <span class="price">${money(p.price)}</span><br>ژمارە: ${row?row.qty:1}`;say("کاڵاکە بە سەرکەوتوویی زیادکرا.");}
+function onCode(code){
+ const now=Date.now();if(code===lastCode&&now-lastAt<2200)return;lastCode=code;lastAt=now;
+ $("recognized").classList.add("hidden");$("unknown").classList.add("hidden");
+ if(catalog[code]){addToBasket(code,catalog[code]);}
+ else{pendingCode=code;$("codeText").textContent=code;$("pname").value="";$("pprice").value="";$("punit").value="دانە";$("unknown").classList.remove("hidden");say("کاڵایەکی نوێ دۆزرایەوە. تکایە ناو و نرخەکەی بنووسە.");}
+}
+$("saveProduct").onclick=()=>{
+ let name=$("pname").value.trim(),price=$("pprice").value,unit=$("punit").value.trim()||"دانە";
+ if(!name||price===""||!Number.isFinite(Number(price))||Number(price)<0){alert("تکایە ناو و نرخی دروست بنووسە.");return}
+ catalog[pendingCode]={name,price:Number(price),unit};save();$("unknown").classList.add("hidden");addToBasket(pendingCode,catalog[pendingCode]);pendingCode="";
+};
+$("cancelNew").onclick=()=>{$("unknown").classList.add("hidden");say("تۆمارکردنی کاڵای نوێ هەڵوەشێندرایەوە.");};
+async function start(){
+ if(!window.Html5Qrcode){alert("کتێبخانەی سکانی بارنەبووە؛ ئینتەرنێت بپشکنە.");return}
+ if(running)return;
+ try{
+  scanner=new Html5Qrcode("reader");
+  let formats=[Html5QrcodeSupportedFormats.QR_CODE,Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF];
+  await scanner.start({facingMode:"environment"},{fps:12,qrbox:{width:260,height:180},formatsToSupport:formats},decoded=>onCode(decoded),()=>{});
+  running=true;say("کامێرا چالاکە؛ بارکۆد یان QR سکان بکە.");
+ }catch(e){alert("کامێرا نەکراوە. مۆڵەتی کامێرا بدە و پەڕەکە لە HTTPS بکەرەوە.");}
+}
+$("start").onclick=start;
+$("stop").onclick=async()=>{if(scanner&&running){try{await scanner.stop()}catch(e){}running=false;say("کامێرا وەستێندرا.")}};
+function renderBasket(){
+ let box=$("basketList");box.innerHTML="";let total=0;
+ if(!basket.length)box.innerHTML='<p class="small">هێشتا هیچ کاڵایەک سکان نەکراوە.</p>';
+ basket.forEach((p,i)=>{total+=p.price*p.qty;let d=document.createElement("div");d.className="item";let info=document.createElement("div");info.className="info";info.innerHTML=`<b>${safe(p.name)}</b><div class="small">${safe(p.unit)} · ${money(p.price)} × ${p.qty}</div><div class="price">${money(p.price*p.qty)}</div>`;let minus=document.createElement("button");minus.className="secondary";minus.textContent="−";minus.onclick=()=>{p.qty--;if(p.qty<=0)basket.splice(i,1);save();renderBasket()};let plus=document.createElement("button");plus.textContent="+";plus.onclick=()=>{p.qty++;save();renderBasket()};d.append(info,minus,plus);box.append(d)});
+ $("grandTotal").textContent="کۆی گشتی: "+money(total);
+}
+function renderSaved(){let box=$("savedList");box.innerHTML="";let entries=Object.entries(catalog);if(!entries.length){box.textContent="هێشتا هیچ کاڵایەک تۆمار نەکراوە.";return}entries.forEach(([code,p])=>{let d=document.createElement("div");d.className="item";d.innerHTML=`<div class="info"><b>${safe(p.name)}</b><div class="price">${money(p.price)}</div><small>کۆد: ${safe(code)}</small></div>`;let del=document.createElement("button");del.className="danger";del.textContent="سڕینەوە";del.onclick=()=>{if(confirm("ئەم کاڵایە لە کاڵا ناسراوەکان بسڕدرێتەوە؟")){delete catalog[code];save();renderSaved()}};d.append(del);box.append(d)})}
+$("clearBasket").onclick=()=>{if(confirm("لیستی کڕین پاک بکرێتەوە؟")){basket=[];save();renderBasket()}};
+$("receipt").onclick=()=>{let rows=basket.map(p=>`<p>${safe(p.name)} — ${p.qty} × ${money(p.price)} = ${money(p.qty*p.price)}</p>`).join("");let total=basket.reduce((s,p)=>s+p.price*p.qty,0);let w=window.open("","_blank");if(!w)return;w.document.write(`<meta charset="UTF-8"><body dir="rtl" style="font-family:Tahoma"><h2>لیستی کڕین - QR Market</h2>${rows}<h3>کۆی گشتی: ${money(total)}</h3><script>onload=()=>print()<\/script>`);w.document.close()};
+renderBasket();renderSaved();
+</script></body></html>
